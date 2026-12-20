@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   initializeEmotionModel,
   analyzeExpression
@@ -17,29 +17,36 @@ function App() {
   const [theme, setTheme] = useState('light')
 
   const [modelStatus, setModelStatus] = useState('loading')
-  const [selectedImage, setSelectedImage] = useState(null)
+  const [analysisMode, setAnalysisMode] = useState('photo')
 
+  const [selectedImage, setSelectedImage] = useState(null)
   const [analysisStatus, setAnalysisStatus] = useState('idle')
   const [emotionResults, setEmotionResults] = useState([])
   const [analysisError, setAnalysisError] = useState('')
 
+  const [cameraActive, setCameraActive] = useState(false)
+  const [cameraStatus, setCameraStatus] = useState('idle')
+  const [cameraResults, setCameraResults] = useState([])
+  const [cameraError, setCameraError] = useState('')
+
   const [history, setHistory] = useState(() => getAnalysisHistory())
+
+  const videoRef = useRef(null)
+  const cameraStreamRef = useRef(null)
+  const analysisInProgressRef = useRef(false)
+  const latestCameraResultsRef = useRef([])
+  const cameraIntervalRef = useRef(null)
 
   useEffect(() => {
     let isMounted = true
 
     initializeEmotionModel()
       .then(() => {
-        if (isMounted) {
-          setModelStatus('ready')
-        }
+        if (isMounted) setModelStatus('ready')
       })
       .catch((error) => {
         console.error('AI model loading error:', error)
-
-        if (isMounted) {
-          setModelStatus('error')
-        }
+        if (isMounted) setModelStatus('error')
       })
 
     return () => {
@@ -59,15 +66,16 @@ function App() {
     bg: {
       title: 'Разпознаване на емоции',
       subtitle: 'Система за анализ на лицеви изражения',
-      camera: 'Анализ на снимка',
+      photoMode: 'Анализ на снимка',
+      cameraMode: 'Камера в реално време',
       uploadPrompt: 'Избери снимка, за да започнеш анализа',
       upload: '📁 Качи снимка',
       changeImage: 'Избери друга снимка',
       analyze: '✨ Анализирай снимката',
       result: 'Резултат от анализа',
       waiting: 'Резултатите ще се появят тук.',
-      analyzing: 'AI моделът анализира снимката...',
-      noFace: 'Не беше открито лице. Опитай с друга снимка.',
+      analyzing: 'AI моделът анализира...',
+      noFace: 'Не беше открито лице. Опитай отново.',
       modelLoading: '⏳ Зареждане на AI модела...',
       modelReady: '✅ AI моделът е зареден успешно!',
       modelError: '❌ Грешка при зареждане на AI модела.',
@@ -80,7 +88,6 @@ function App() {
       history: 'История на анализите',
       emptyHistory: 'Все още нямаш запазени анализи.',
       clearHistory: 'Изчисти историята',
-      historyDate: 'Дата и час',
       statistics: 'Статистики',
       totalAnalyses: 'Анализи в историята',
       mostCommon: 'Най-често изражение',
@@ -88,21 +95,34 @@ function App() {
       distribution: 'Разпределение на израженията',
       noStatistics: 'Направи първия си анализ, за да се появят статистики.',
       statisticsNote: 'Статистиките се изчисляват въз основа на запазените анализи (до 50 записа).',
-      historyNote: 'Показват се последните 5 анализа.'
+      historyNote: 'Показват се последните 5 анализа.',
+      startCamera: '▶ Стартирай камерата',
+      stopCamera: '■ Спри камерата',
+      cameraStarting: 'Стартиране на камерата...',
+      cameraWaiting: 'Постави лицето си пред камерата.',
+      cameraAnalyzing: 'AI моделът анализира видео потока...',
+      cameraError: 'Камерата не може да бъде стартирана.',
+      cameraPermission: 'Разреши достъп до камерата от настройките на браузъра.',
+      cameraUnavailable: 'Не е открита камера или тя се използва от друго приложение.',
+      live: 'LIVE ANALYSIS',
+      liveNote: 'Резултатът се обновява автоматично на всеки няколко момента.',
+      cameraNoFace: 'Не е открито лице. Погледни към камерата.',
+      savedSession: 'Резултатът от камерата беше добавен в историята.'
     },
 
     en: {
       title: 'Emotion Recognition',
       subtitle: 'Facial Expression Analysis System',
-      camera: 'Photo Analysis',
+      photoMode: 'Photo Analysis',
+      cameraMode: 'Real-time Camera',
       uploadPrompt: 'Choose a photo to start the analysis',
       upload: '📁 Upload Photo',
       changeImage: 'Choose another photo',
       analyze: '✨ Analyze Photo',
       result: 'Analysis Result',
       waiting: 'Your results will appear here.',
-      analyzing: 'The AI model is analyzing the photo...',
-      noFace: 'No face was detected. Try another photo.',
+      analyzing: 'The AI model is analyzing...',
+      noFace: 'No face was detected. Try again.',
       modelLoading: '⏳ Loading AI model...',
       modelReady: '✅ AI model loaded successfully!',
       modelError: '❌ Error loading AI model.',
@@ -115,7 +135,6 @@ function App() {
       history: 'Analysis History',
       emptyHistory: 'You do not have any saved analyses yet.',
       clearHistory: 'Clear History',
-      historyDate: 'Date and time',
       statistics: 'Statistics',
       totalAnalyses: 'Analyses in history',
       mostCommon: 'Most common expression',
@@ -123,7 +142,19 @@ function App() {
       distribution: 'Expression distribution',
       noStatistics: 'Complete your first analysis to see statistics.',
       statisticsNote: 'Statistics are based on saved analyses (up to 50 records).',
-      historyNote: 'Showing the latest 5 analyses.'
+      historyNote: 'Showing the latest 5 analyses.',
+      startCamera: '▶ Start Camera',
+      stopCamera: '■ Stop Camera',
+      cameraStarting: 'Starting camera...',
+      cameraWaiting: 'Position your face in front of the camera.',
+      cameraAnalyzing: 'The AI model is analyzing the video stream...',
+      cameraError: 'The camera could not be started.',
+      cameraPermission: 'Allow camera access in your browser settings.',
+      cameraUnavailable: 'No camera was found or it is being used by another application.',
+      live: 'LIVE ANALYSIS',
+      liveNote: 'The result updates automatically every few moments.',
+      cameraNoFace: 'No face detected. Look towards the camera.',
+      savedSession: 'The camera result was added to history.'
     }
   }
 
@@ -137,7 +168,6 @@ function App() {
       surprise: 'Изненада',
       neutral: 'Неутрално'
     },
-
     en: {
       angry: 'Anger',
       disgust: 'Disgust',
@@ -160,17 +190,26 @@ function App() {
   }
 
   const t = translations[language]
-
   const statistics = getEmotionStatistics(history)
 
-  const panelBackground =
-    theme === 'dark' ? '#25213e' : '#ffffff'
+  const panelBackground = theme === 'dark' ? '#25213e' : '#ffffff'
+  const panelColor = theme === 'dark' ? '#f8f6ff' : '#29234d'
+  const innerBackground = theme === 'dark' ? '#373050' : '#f5f1ff'
 
-  const panelColor =
-    theme === 'dark' ? '#f8f6ff' : '#29234d'
+  function sortResults(results) {
+    return [...results].sort((a, b) => b.score - a.score)
+  }
 
-  const innerBackground =
-    theme === 'dark' ? '#373050' : '#f5f1ff'
+  function updateHistory(results) {
+    if (!results || results.length === 0) return
+
+    try {
+      const updatedHistory = saveAnalysisHistory(results)
+      setHistory(updatedHistory)
+    } catch (error) {
+      console.error('History saving error:', error)
+    }
+  }
 
   function handleImageChange(event) {
     const file = event.target.files?.[0]
@@ -202,40 +241,165 @@ function App() {
 
       const imageLoaded = new Promise((resolve, reject) => {
         image.onload = resolve
-        image.onerror = () => {
-          reject(new Error('The image could not be loaded.'))
-        }
+        image.onerror = () => reject(new Error('The image could not be loaded.'))
       })
 
       image.src = selectedImage
       await imageLoaded
 
-      const results = await analyzeExpression(image)
+      const results = sortResults(await analyzeExpression(image))
 
-      const sortedResults = [...results].sort(
-        (a, b) => b.score - a.score
-      )
-
-      if (sortedResults.length === 0) {
+      if (results.length === 0) {
         setAnalysisStatus('no-face')
         return
       }
 
-      setEmotionResults(sortedResults)
+      setEmotionResults(results)
       setAnalysisStatus('done')
-
-      try {
-        const updatedHistory = saveAnalysisHistory(sortedResults)
-        setHistory(updatedHistory)
-      } catch (historyError) {
-        console.error('History saving error:', historyError)
-      }
+      updateHistory(results)
     } catch (error) {
       console.error('Image analysis error:', error)
       setAnalysisError(t.analysisError)
       setAnalysisStatus('error')
     }
   }
+
+  async function handleStartCamera() {
+    if (modelStatus !== 'ready' || cameraActive) return
+
+    setCameraError('')
+    setCameraResults([])
+    latestCameraResultsRef.current = []
+    setCameraStatus('starting')
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError(t.cameraError)
+      setCameraStatus('error')
+      return
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: 'user',
+          width: { ideal: 640 },
+          height: { ideal: 480 }
+        },
+        audio: false
+      })
+
+      cameraStreamRef.current = stream
+
+      if (!videoRef.current) {
+        stream.getTracks().forEach((track) => track.stop())
+        cameraStreamRef.current = null
+        setCameraStatus('error')
+        setCameraError(t.cameraError)
+        return
+      }
+
+      videoRef.current.srcObject = stream
+      await videoRef.current.play()
+
+      setCameraActive(true)
+      setCameraStatus('running')
+    } catch (error) {
+      console.error('Camera error:', error)
+
+      if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+        setCameraError(t.cameraPermission)
+      } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
+        setCameraError(t.cameraUnavailable)
+      } else {
+        setCameraError(t.cameraError)
+      }
+
+      setCameraStatus('error')
+      stopCameraTracks()
+    }
+  }
+
+  function stopCameraTracks() {
+    if (cameraIntervalRef.current) {
+      clearInterval(cameraIntervalRef.current)
+      cameraIntervalRef.current = null
+    }
+
+    if (cameraStreamRef.current) {
+      cameraStreamRef.current.getTracks().forEach((track) => track.stop())
+      cameraStreamRef.current = null
+    }
+
+    if (videoRef.current) {
+      videoRef.current.pause()
+      videoRef.current.srcObject = null
+    }
+
+    analysisInProgressRef.current = false
+  }
+
+  function handleStopCamera() {
+    const lastResults = latestCameraResultsRef.current
+
+    stopCameraTracks()
+    setCameraActive(false)
+    setCameraStatus('idle')
+
+    if (lastResults.length > 0) {
+      updateHistory(lastResults)
+    }
+  }
+
+  useEffect(() => {
+    if (!cameraActive || !videoRef.current) return undefined
+
+    cameraIntervalRef.current = setInterval(async () => {
+      const video = videoRef.current
+
+      if (
+        !video ||
+        video.readyState < 2 ||
+        analysisInProgressRef.current
+      ) {
+        return
+      }
+
+      analysisInProgressRef.current = true
+
+      try {
+        const results = sortResults(await analyzeExpression(video))
+
+        if (results.length === 0) {
+          setCameraResults([])
+          setCameraStatus('no-face')
+          latestCameraResultsRef.current = []
+        } else {
+          setCameraResults(results)
+          setCameraStatus('running')
+          latestCameraResultsRef.current = results
+        }
+      } catch (error) {
+        console.error('Live analysis error:', error)
+        setCameraError(t.analysisError)
+        setCameraStatus('error')
+      } finally {
+        analysisInProgressRef.current = false
+      }
+    }, 700)
+
+    return () => {
+      if (cameraIntervalRef.current) {
+        clearInterval(cameraIntervalRef.current)
+        cameraIntervalRef.current = null
+      }
+    }
+  }, [cameraActive])
+
+  useEffect(() => {
+    return () => {
+      stopCameraTracks()
+    }
+  }, [])
 
   function handleClearHistory() {
     const confirmed = window.confirm(
@@ -248,9 +412,7 @@ function App() {
 
     const cleared = clearAnalysisHistory()
 
-    if (cleared) {
-      setHistory([])
-    }
+    if (cleared) setHistory([])
   }
 
   function formatDate(date) {
@@ -263,7 +425,85 @@ function App() {
     )
   }
 
-  const dominantEmotion = emotionResults[0]
+  const dominantEmotion =
+    analysisMode === 'camera' ? cameraResults[0] : emotionResults[0]
+
+  function renderEmotionResults(results) {
+    if (!results || results.length === 0) return null
+
+    return (
+      <div style={{ marginTop: '22px' }}>
+        <h3>{t.dominant}</h3>
+
+        <div
+          style={{
+            padding: '20px',
+            margin: '15px 0',
+            borderRadius: '16px',
+            background: 'linear-gradient(120deg, #eee5ff, #ffe4f2)',
+            color: '#38235f',
+            textAlign: 'center'
+          }}
+        >
+          <div style={{ fontSize: '42px' }}>
+            {emotionEmojis[results[0].emotion]}
+          </div>
+
+          <h2 style={{ margin: '8px 0' }}>
+            {emotionNames[language][results[0].emotion]}
+          </h2>
+
+          <strong>{Math.round(results[0].score * 100)}%</strong>
+        </div>
+
+        <h3>{t.allEmotions}</h3>
+
+        {results.map((item) => (
+          <div key={item.emotion} style={{ marginBottom: '13px' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                marginBottom: '5px'
+              }}
+            >
+              <span>
+                {emotionEmojis[item.emotion]} {emotionNames[language][item.emotion]}
+              </span>
+
+              <strong>{Math.round(item.score * 100)}%</strong>
+            </div>
+
+            <div
+              style={{
+                height: '9px',
+                background: '#e9e3f3',
+                borderRadius: '10px',
+                overflow: 'hidden'
+              }}
+            >
+              <div
+                style={{
+                  width: `${Math.min(item.score * 100, 100)}%`,
+                  height: '100%',
+                  background: 'linear-gradient(90deg, #7655df, #d65baf)',
+                  borderRadius: '10px',
+                  transition: 'width 0.3s ease'
+                }}
+              />
+            </div>
+          </div>
+        ))}
+
+        <p style={{ marginTop: '18px', fontSize: '12px' }}>
+          {t.score}:{' '}
+          {language === 'bg'
+            ? 'Оценка на модела за лицевото изражение, а не сигурно доказателство за действителните чувства на човека.'
+            : 'Model score for the facial expression, not proof of the person’s actual feelings.'}
+        </p>
+      </div>
+    )
+  }
 
   return (
     <main className={`app ${theme}`}>
@@ -272,17 +512,13 @@ function App() {
 
         <div className="header-controls">
           <button
-            onClick={() =>
-              setLanguage(language === 'bg' ? 'en' : 'bg')
-            }
+            onClick={() => setLanguage(language === 'bg' ? 'en' : 'bg')}
           >
             {language === 'bg' ? '🇬🇧 English' : '🇧🇬 Български'}
           </button>
 
           <button
-            onClick={() =>
-              setTheme(theme === 'light' ? 'dark' : 'light')
-            }
+            onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
             aria-label={t.theme}
           >
             {theme === 'light' ? '🌙' : '☀️'}
@@ -292,75 +528,189 @@ function App() {
 
       <p className="subtitle">{t.subtitle}</p>
 
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          flexWrap: 'wrap',
+          gap: '12px',
+          margin: '25px 0'
+        }}
+      >
+        <button
+          className="start-button"
+          onClick={() => {
+            handleStopCamera()
+            setAnalysisMode('photo')
+          }}
+          style={{
+            opacity: analysisMode === 'photo' ? 1 : 0.65
+          }}
+        >
+          📷 {t.photoMode}
+        </button>
+
+        <button
+          className="start-button"
+          onClick={() => {
+            setAnalysisMode('camera')
+            setEmotionResults([])
+            setAnalysisStatus('idle')
+          }}
+          style={{
+            opacity: analysisMode === 'camera' ? 1 : 0.65
+          }}
+        >
+          🎥 {t.cameraMode}
+        </button>
+      </div>
+
       <section className="content">
         <div className="camera-panel">
-          <h2>{t.camera}</h2>
+          <h2>
+            {analysisMode === 'photo' ? t.photoMode : t.cameraMode}
+          </h2>
 
           <div className="camera-placeholder">
-            {selectedImage ? (
-              <img
-                src={selectedImage}
-                alt="Selected for emotion analysis"
-                style={{
-                  maxWidth: '90%',
-                  maxHeight: '280px',
-                  objectFit: 'contain',
-                  borderRadius: '14px'
-                }}
-              />
+            {analysisMode === 'photo' ? (
+              selectedImage ? (
+                <img
+                  src={selectedImage}
+                  alt="Selected for emotion analysis"
+                  style={{
+                    maxWidth: '90%',
+                    maxHeight: '280px',
+                    objectFit: 'contain',
+                    borderRadius: '14px'
+                  }}
+                />
+              ) : (
+                <>
+                  <span>📷</span>
+                  <p>{t.uploadPrompt}</p>
+                </>
+              )
             ) : (
-              <>
-                <span>📷</span>
-                <p>{t.uploadPrompt}</p>
-              </>
+              <div style={{ width: '100%' }}>
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  muted
+                  playsInline
+                  style={{
+                    display: cameraActive ? 'block' : 'none',
+                    width: '100%',
+                    maxHeight: '360px',
+                    objectFit: 'cover',
+                    borderRadius: '14px',
+                    transform: 'scaleX(-1)'
+                  }}
+                />
+
+                {!cameraActive && (
+                  <div style={{ padding: '35px 10px' }}>
+                    <div style={{ fontSize: '55px' }}>🎥</div>
+                    <p>{t.cameraWaiting}</p>
+                  </div>
+                )}
+
+                {cameraActive && (
+                  <div
+                    style={{
+                      display: 'inline-block',
+                      marginTop: '12px',
+                      padding: '7px 13px',
+                      borderRadius: '20px',
+                      background: '#ffe5eb',
+                      color: '#b32655',
+                      fontWeight: '700',
+                      fontSize: '12px'
+                    }}
+                  >
+                    ● {t.live}
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
-          <label
-            className="start-button"
-            style={{
-              display: 'block',
-              textAlign: 'center',
-              marginBottom: '12px'
-            }}
-          >
-            {selectedImage ? t.changeImage : t.upload}
+          {analysisMode === 'photo' ? (
+            <>
+              <label
+                className="start-button"
+                style={{
+                  display: 'block',
+                  textAlign: 'center',
+                  marginBottom: '12px'
+                }}
+              >
+                {selectedImage ? t.changeImage : t.upload}
 
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleImageChange}
-              hidden
-            />
-          </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  hidden
+                />
+              </label>
 
-          <button
-            className="start-button"
-            onClick={handleAnalyzeImage}
-            disabled={
-              !selectedImage ||
-              modelStatus !== 'ready' ||
-              analysisStatus === 'analyzing'
-            }
-            style={{
-              opacity:
-                !selectedImage ||
-                modelStatus !== 'ready' ||
-                analysisStatus === 'analyzing'
-                  ? 0.55
-                  : 1,
-              cursor:
-                !selectedImage ||
-                modelStatus !== 'ready' ||
-                analysisStatus === 'analyzing'
-                  ? 'not-allowed'
-                  : 'pointer'
-            }}
-          >
-            {analysisStatus === 'analyzing'
-              ? t.analyzing
-              : t.analyze}
-          </button>
+              <button
+                className="start-button"
+                onClick={handleAnalyzeImage}
+                disabled={
+                  !selectedImage ||
+                  modelStatus !== 'ready' ||
+                  analysisStatus === 'analyzing'
+                }
+                style={{
+                  opacity:
+                    !selectedImage ||
+                    modelStatus !== 'ready' ||
+                    analysisStatus === 'analyzing'
+                      ? 0.55
+                      : 1
+                }}
+              >
+                {analysisStatus === 'analyzing' ? t.analyzing : t.analyze}
+              </button>
+            </>
+          ) : (
+            <>
+              {!cameraActive ? (
+                <button
+                  className="start-button"
+                  onClick={handleStartCamera}
+                  disabled={modelStatus !== 'ready' || cameraStatus === 'starting'}
+                  style={{
+                    opacity:
+                      modelStatus !== 'ready' || cameraStatus === 'starting'
+                        ? 0.55
+                        : 1
+                  }}
+                >
+                  {cameraStatus === 'starting' ? t.cameraStarting : t.startCamera}
+                </button>
+              ) : (
+                <button
+                  className="start-button"
+                  onClick={handleStopCamera}
+                  style={{ background: '#d94b70' }}
+                >
+                  {t.stopCamera}
+                </button>
+              )}
+
+              <p style={{ fontSize: '12px', marginTop: '12px', opacity: 0.75 }}>
+                {t.liveNote}
+              </p>
+
+              {cameraError && (
+                <p role="alert" style={{ color: '#d94b70', marginTop: '12px' }}>
+                  {cameraError}
+                </p>
+              )}
+            </>
+          )}
         </div>
 
         <div className="result-panel">
@@ -372,95 +722,30 @@ function App() {
             {modelStatus === 'error' && t.modelError}
           </p>
 
-          {analysisStatus === 'idle' && <p>{t.waiting}</p>}
-          {analysisStatus === 'analyzing' && <p>{t.analyzing}</p>}
-          {analysisStatus === 'no-face' && <p>{t.noFace}</p>}
-          {analysisStatus === 'error' && <p>{analysisError}</p>}
-
-          {analysisStatus === 'done' && dominantEmotion && (
-            <div style={{ marginTop: '22px' }}>
-              <h3>{t.dominant}</h3>
-
-              <div
-                style={{
-                  padding: '20px',
-                  margin: '15px 0',
-                  borderRadius: '16px',
-                  background: 'linear-gradient(120deg, #eee5ff, #ffe4f2)',
-                  color: '#38235f',
-                  textAlign: 'center'
-                }}
-              >
-                <div style={{ fontSize: '42px' }}>
-                  {emotionEmojis[dominantEmotion.emotion]}
-                </div>
-
-                <h2 style={{ margin: '8px 0' }}>
-                  {emotionNames[language][dominantEmotion.emotion]}
-                </h2>
-
-                <strong>
-                  {Math.round(dominantEmotion.score * 100)}%
-                </strong>
-              </div>
-
-              <h3>{t.allEmotions}</h3>
-
-              {emotionResults.map((item) => (
-                <div
-                  key={item.emotion}
-                  style={{ marginBottom: '13px' }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      marginBottom: '5px'
-                    }}
-                  >
-                    <span>
-                      {emotionEmojis[item.emotion]}{' '}
-                      {emotionNames[language][item.emotion]}
-                    </span>
-
-                    <strong>
-                      {Math.round(item.score * 100)}%
-                    </strong>
-                  </div>
-
-                  <div
-                    style={{
-                      height: '9px',
-                      background: '#e9e3f3',
-                      borderRadius: '10px',
-                      overflow: 'hidden'
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: `${Math.min(item.score * 100, 100)}%`,
-                        height: '100%',
-                        background:
-                          'linear-gradient(90deg, #7655df, #d65baf)',
-                        borderRadius: '10px'
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-
-              <p style={{ marginTop: '18px', fontSize: '12px' }}>
-                {t.score}:{' '}
-                {language === 'bg'
-                  ? 'Оценка на модела за лицевото изражение, а не сигурно доказателство за действителните чувства на човека.'
-                  : 'Model score for the facial expression, not proof of the person’s actual feelings.'}
-              </p>
-            </div>
+          {analysisMode === 'photo' ? (
+            <>
+              {analysisStatus === 'idle' && <p>{t.waiting}</p>}
+              {analysisStatus === 'analyzing' && <p>{t.analyzing}</p>}
+              {analysisStatus === 'no-face' && <p>{t.noFace}</p>}
+              {analysisStatus === 'error' && <p>{analysisError}</p>}
+              {analysisStatus === 'done' && renderEmotionResults(emotionResults)}
+            </>
+          ) : (
+            <>
+              {!cameraActive && !cameraError && <p>{t.cameraWaiting}</p>}
+              {cameraStatus === 'starting' && <p>{t.cameraStarting}</p>}
+              {cameraStatus === 'running' && cameraResults.length === 0 && (
+                <p>{t.cameraAnalyzing}</p>
+              )}
+              {cameraStatus === 'no-face' && <p>{t.cameraNoFace}</p>}
+              {cameraStatus === 'error' && <p>{cameraError || t.analysisError}</p>}
+              {cameraResults.length > 0 && renderEmotionResults(cameraResults)}
+            </>
           )}
         </div>
       </section>
 
-      {/* Статистически модул */}
+      {/* Statistics */}
       <section
         style={{
           marginTop: '25px',
@@ -471,14 +756,10 @@ function App() {
           boxShadow: '0 12px 35px #493b8012'
         }}
       >
-        <h2 style={{ marginBottom: '22px' }}>
-          📊 {t.statistics}
-        </h2>
+        <h2 style={{ marginBottom: '22px' }}>📊 {t.statistics}</h2>
 
         {statistics.totalAnalyses === 0 ? (
-          <p style={{ color: '#9289b5' }}>
-            {t.noStatistics}
-          </p>
+          <p style={{ color: '#9289b5' }}>{t.noStatistics}</p>
         ) : (
           <>
             <div
@@ -489,66 +770,35 @@ function App() {
                 marginBottom: '26px'
               }}
             >
-              <div
-                style={{
-                  padding: '22px',
-                  borderRadius: '16px',
-                  background: innerBackground
-                }}
-              >
+              <div style={{ padding: '22px', borderRadius: '16px', background: innerBackground }}>
                 <div style={{ fontSize: '27px' }}>📁</div>
-                <p style={{ color: '#9289b5', marginTop: '8px' }}>
-                  {t.totalAnalyses}
-                </p>
-                <strong style={{ fontSize: '30px' }}>
-                  {statistics.totalAnalyses}
-                </strong>
+                <p style={{ color: '#9289b5', marginTop: '8px' }}>{t.totalAnalyses}</p>
+                <strong style={{ fontSize: '30px' }}>{statistics.totalAnalyses}</strong>
               </div>
 
-              <div
-                style={{
-                  padding: '22px',
-                  borderRadius: '16px',
-                  background: innerBackground
-                }}
-              >
+              <div style={{ padding: '22px', borderRadius: '16px', background: innerBackground }}>
                 <div style={{ fontSize: '27px' }}>
                   {emotionEmojis[statistics.mostCommonEmotion]}
                 </div>
-                <p style={{ color: '#9289b5', marginTop: '8px' }}>
-                  {t.mostCommon}
-                </p>
+                <p style={{ color: '#9289b5', marginTop: '8px' }}>{t.mostCommon}</p>
                 <strong style={{ fontSize: '20px' }}>
                   {emotionNames[language][statistics.mostCommonEmotion]}
                 </strong>
               </div>
 
-              <div
-                style={{
-                  padding: '22px',
-                  borderRadius: '16px',
-                  background: innerBackground
-                }}
-              >
+              <div style={{ padding: '22px', borderRadius: '16px', background: innerBackground }}>
                 <div style={{ fontSize: '27px' }}>🎯</div>
-                <p style={{ color: '#9289b5', marginTop: '8px' }}>
-                  {t.averageScore}
-                </p>
+                <p style={{ color: '#9289b5', marginTop: '8px' }}>{t.averageScore}</p>
                 <strong style={{ fontSize: '30px' }}>
                   {Math.round(statistics.averageScore * 100)}%
                 </strong>
               </div>
             </div>
 
-            <h3 style={{ marginBottom: '18px' }}>
-              {t.distribution}
-            </h3>
+            <h3 style={{ marginBottom: '18px' }}>{t.distribution}</h3>
 
             {statistics.distribution.map((item) => (
-              <div
-                key={item.emotion}
-                style={{ marginBottom: '18px' }}
-              >
+              <div key={item.emotion} style={{ marginBottom: '18px' }}>
                 <div
                   style={{
                     display: 'flex',
@@ -558,13 +808,9 @@ function App() {
                   }}
                 >
                   <strong>
-                    {emotionEmojis[item.emotion]}{' '}
-                    {emotionNames[language][item.emotion]}
+                    {emotionEmojis[item.emotion]} {emotionNames[language][item.emotion]}
                   </strong>
-
-                  <span>
-                    {item.count} ({item.percentage}%)
-                  </span>
+                  <span>{item.count} ({item.percentage}%)</span>
                 </div>
 
                 <div
@@ -579,8 +825,7 @@ function App() {
                     style={{
                       width: `${item.percentage}%`,
                       height: '100%',
-                      background:
-                        'linear-gradient(90deg, #7655df, #d65baf)',
+                      background: 'linear-gradient(90deg, #7655df, #d65baf)',
                       borderRadius: '10px',
                       transition: 'width 0.5s ease'
                     }}
@@ -596,7 +841,7 @@ function App() {
         </p>
       </section>
 
-      {/* История на анализите */}
+      {/* Analysis History */}
       <section
         style={{
           marginTop: '25px',
@@ -638,9 +883,7 @@ function App() {
         </div>
 
         {history.length === 0 ? (
-          <p style={{ color: '#9289b5' }}>
-            {t.emptyHistory}
-          </p>
+          <p style={{ color: '#9289b5' }}>{t.emptyHistory}</p>
         ) : (
           <div style={{ display: 'grid', gap: '12px' }}>
             {history.slice(0, 5).map((record) => (
@@ -664,20 +907,12 @@ function App() {
                       record.dominantEmotion}
                   </strong>
 
-                  <p
-                    style={{
-                      marginTop: '5px',
-                      fontSize: '13px',
-                      color: '#9289b5'
-                    }}
-                  >
+                  <p style={{ marginTop: '5px', fontSize: '13px', color: '#9289b5' }}>
                     {formatDate(record.date)}
                   </p>
                 </div>
 
-                <strong>
-                  {Math.round(record.dominantScore * 100)}%
-                </strong>
+                <strong>{Math.round(record.dominantScore * 100)}%</strong>
               </div>
             ))}
           </div>
