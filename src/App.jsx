@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react'
 import {
   initializeEmotionModel,
@@ -36,6 +35,7 @@ function App() {
   const analysisInProgressRef = useRef(false)
   const latestCameraResultsRef = useRef([])
   const cameraIntervalRef = useRef(null)
+  const cameraSessionRef = useRef(0)
 
   useEffect(() => {
     let isMounted = true
@@ -264,8 +264,52 @@ function App() {
     }
   }
 
+  function stopCameraTracks() {
+    // Invalidate every asynchronous operation started by the previous session.
+    cameraSessionRef.current += 1
+
+    if (cameraIntervalRef.current) {
+      clearInterval(cameraIntervalRef.current)
+      cameraIntervalRef.current = null
+    }
+
+    const stream = cameraStreamRef.current
+    cameraStreamRef.current = null
+
+    if (stream) {
+      stream.getTracks().forEach((track) => {
+        track.onended = null
+        track.stop()
+      })
+    }
+
+    if (videoRef.current) {
+      videoRef.current.pause()
+      videoRef.current.srcObject = null
+    }
+  }
+
+  function handleStopCamera() {
+    const lastResults = latestCameraResultsRef.current
+
+    stopCameraTracks()
+    setCameraActive(false)
+    setCameraStatus('idle')
+    setCameraError('')
+    setCameraResults([])
+    latestCameraResultsRef.current = []
+
+    if (lastResults.length > 0) {
+      updateHistory(lastResults)
+    }
+  }
+
   async function handleStartCamera() {
-    if (modelStatus !== 'ready' || cameraActive) return
+    if (modelStatus !== 'ready' || cameraActive || cameraStatus === 'starting') return
+
+    // This identifier lets us detect if the user stopped/switched modes
+    // while the browser was still requesting camera permission.
+    const sessionId = ++cameraSessionRef.current
 
     setCameraError('')
     setCameraResults([])
@@ -278,8 +322,10 @@ function App() {
       return
     }
 
+    let stream = null
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: 'user',
           width: { ideal: 640 },
@@ -288,9 +334,16 @@ function App() {
         audio: false
       })
 
+      // The request may have completed after the user cancelled it.
+      if (sessionId !== cameraSessionRef.current) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
+
       cameraStreamRef.current = stream
 
-      if (!videoRef.current) {
+      const video = videoRef.current
+      if (!video) {
         stream.getTracks().forEach((track) => track.stop())
         cameraStreamRef.current = null
         setCameraStatus('error')
@@ -298,12 +351,43 @@ function App() {
         return
       }
 
-      videoRef.current.srcObject = stream
-      await videoRef.current.play()
+      video.srcObject = stream
+      await video.play()
+
+      // The session could have been cancelled while video.play() was pending.
+      if (sessionId !== cameraSessionRef.current) {
+        stream.getTracks().forEach((track) => track.stop())
+        if (cameraStreamRef.current === stream) cameraStreamRef.current = null
+        video.pause()
+        video.srcObject = null
+        return
+      }
+
+      stream.getVideoTracks().forEach((track) => {
+        track.onended = () => {
+          if (sessionId !== cameraSessionRef.current) return
+
+          const lastResults = latestCameraResultsRef.current
+          stopCameraTracks()
+          setCameraActive(false)
+          setCameraStatus('error')
+          setCameraError(t.cameraUnavailable)
+          setCameraResults([])
+          latestCameraResultsRef.current = []
+
+          if (lastResults.length > 0) updateHistory(lastResults)
+        }
+      })
 
       setCameraActive(true)
       setCameraStatus('running')
     } catch (error) {
+      // Ignore errors from a session that has already been stopped.
+      if (sessionId !== cameraSessionRef.current) {
+        if (stream) stream.getTracks().forEach((track) => track.stop())
+        return
+      }
+
       console.error('Camera error:', error)
 
       if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
@@ -314,49 +398,22 @@ function App() {
         setCameraError(t.cameraError)
       }
 
-      setCameraStatus('error')
       stopCameraTracks()
-    }
-  }
-
-  function stopCameraTracks() {
-    if (cameraIntervalRef.current) {
-      clearInterval(cameraIntervalRef.current)
-      cameraIntervalRef.current = null
-    }
-
-    if (cameraStreamRef.current) {
-      cameraStreamRef.current.getTracks().forEach((track) => track.stop())
-      cameraStreamRef.current = null
-    }
-
-    if (videoRef.current) {
-      videoRef.current.pause()
-      videoRef.current.srcObject = null
-    }
-
-    analysisInProgressRef.current = false
-  }
-
-  function handleStopCamera() {
-    const lastResults = latestCameraResultsRef.current
-
-    stopCameraTracks()
-    setCameraActive(false)
-    setCameraStatus('idle')
-
-    if (lastResults.length > 0) {
-      updateHistory(lastResults)
+      setCameraActive(false)
+      setCameraStatus('error')
     }
   }
 
   useEffect(() => {
     if (!cameraActive || !videoRef.current) return undefined
 
+    const sessionId = cameraSessionRef.current
+
     cameraIntervalRef.current = setInterval(async () => {
       const video = videoRef.current
 
       if (
+        sessionId !== cameraSessionRef.current ||
         !video ||
         video.readyState < 2 ||
         analysisInProgressRef.current
@@ -369,6 +426,9 @@ function App() {
       try {
         const results = sortResults(await analyzeExpression(video))
 
+        // Never allow a late result from an old session to update the UI.
+        if (sessionId !== cameraSessionRef.current) return
+
         if (results.length === 0) {
           setCameraResults([])
           setCameraStatus('no-face')
@@ -379,9 +439,16 @@ function App() {
           latestCameraResultsRef.current = results
         }
       } catch (error) {
+        if (sessionId !== cameraSessionRef.current) return
+
         console.error('Live analysis error:', error)
         setCameraError(t.analysisError)
         setCameraStatus('error')
+
+        // Stop the stream after a fatal analysis error instead of retrying
+        // the same failing operation every 700 milliseconds.
+        stopCameraTracks()
+        setCameraActive(false)
       } finally {
         analysisInProgressRef.current = false
       }
@@ -400,6 +467,31 @@ function App() {
       stopCameraTracks()
     }
   }, [])
+
+  function switchToPhotoMode() {
+    if (cameraActive || cameraStatus === 'starting' || cameraStreamRef.current) {
+      handleStopCamera()
+    } else {
+      stopCameraTracks()
+      setCameraStatus('idle')
+      setCameraError('')
+      setCameraResults([])
+      latestCameraResultsRef.current = []
+    }
+
+    setAnalysisMode('photo')
+  }
+
+  function switchToCameraMode() {
+    setEmotionResults([])
+    setAnalysisError('')
+    setAnalysisStatus('idle')
+    setCameraError('')
+    setCameraResults([])
+    latestCameraResultsRef.current = []
+    setCameraStatus('idle')
+    setAnalysisMode('camera')
+  }
 
   function handleClearHistory() {
     const confirmed = window.confirm(
@@ -424,9 +516,6 @@ function App() {
       }
     )
   }
-
-  const dominantEmotion =
-    analysisMode === 'camera' ? cameraResults[0] : emotionResults[0]
 
   function renderEmotionResults(results) {
     if (!results || results.length === 0) return null
@@ -539,10 +628,7 @@ function App() {
       >
         <button
           className="start-button"
-          onClick={() => {
-            handleStopCamera()
-            setAnalysisMode('photo')
-          }}
+          onClick={switchToPhotoMode}
           style={{
             opacity: analysisMode === 'photo' ? 1 : 0.65
           }}
@@ -552,11 +638,7 @@ function App() {
 
         <button
           className="start-button"
-          onClick={() => {
-            setAnalysisMode('camera')
-            setEmotionResults([])
-            setAnalysisStatus('idle')
-          }}
+          onClick={switchToCameraMode}
           style={{
             opacity: analysisMode === 'camera' ? 1 : 0.65
           }}
@@ -679,16 +761,16 @@ function App() {
               {!cameraActive ? (
                 <button
                   className="start-button"
-                  onClick={handleStartCamera}
-                  disabled={modelStatus !== 'ready' || cameraStatus === 'starting'}
+                  onClick={cameraStatus === 'starting' ? handleStopCamera : handleStartCamera}
+                  disabled={modelStatus !== 'ready' && cameraStatus !== 'starting'}
                   style={{
-                    opacity:
-                      modelStatus !== 'ready' || cameraStatus === 'starting'
-                        ? 0.55
-                        : 1
+                    opacity: modelStatus !== 'ready' && cameraStatus !== 'starting'
+                      ? 0.55
+                      : 1,
+                    background: cameraStatus === 'starting' ? '#d94b70' : undefined
                   }}
                 >
-                  {cameraStatus === 'starting' ? t.cameraStarting : t.startCamera}
+                  {cameraStatus === 'starting' ? t.stopCamera : t.startCamera}
                 </button>
               ) : (
                 <button
