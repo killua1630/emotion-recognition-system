@@ -25,6 +25,7 @@ function EmotionResults({ results, language, emotionNames, emotionEmojis, t }) {
                 {emotionEmojis[item.emotion]}{" "}
                 {emotionNames[language][item.emotion]}
               </span>
+
               <strong>{Math.round(item.score * 100)}%</strong>
             </div>
 
