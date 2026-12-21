@@ -9,6 +9,7 @@ import {
   saveAnalysisHistory,
   clearAnalysisHistory
 } from './services/historyService'
+import HomePage from './components/HomePage'
 import EmotionResults from './components/EmotionResults'
 import StatisticsPanel from './components/StatisticsPanel'
 import HistoryPanel from './components/HistoryPanel'
@@ -17,6 +18,7 @@ import './App.css'
 function App() {
   const [language, setLanguage] = useState('bg')
   const [theme, setTheme] = useState('light')
+  const [currentPage, setCurrentPage] = useState('home')
 
   const [modelStatus, setModelStatus] = useState('loading')
   const [analysisMode, setAnalysisMode] = useState('photo')
@@ -88,6 +90,7 @@ function App() {
       allEmotions: 'Резултати за всички изражения',
       score: 'Оценка на модела',
       theme: 'Смени темата',
+      home: 'Начало',
       history: 'История на анализите',
       emptyHistory: 'Все още нямаш запазени анализи.',
       clearHistory: 'Изчисти историята',
@@ -135,6 +138,7 @@ function App() {
       allEmotions: 'Results for all expressions',
       score: 'Model score',
       theme: 'Change Theme',
+      home: 'Home',
       history: 'Analysis History',
       emptyHistory: 'You do not have any saved analyses yet.',
       clearHistory: 'Clear History',
@@ -498,6 +502,16 @@ function App() {
     if (cleared) setHistory([])
   }
 
+  function handleReturnHome() {
+    if (cameraActive || cameraStatus === 'starting' || cameraStreamRef.current) {
+      handleStopCamera()
+    } else {
+      stopCameraTracks()
+    }
+
+    setCurrentPage('home')
+  }
+
   function renderEmotionResults(results) {
     if (!results || results.length === 0) return null
 
@@ -512,19 +526,34 @@ function App() {
     )
   }
 
+  if (currentPage === 'home') {
+    return (
+      <HomePage
+        language={language}
+        onStart={() => setCurrentPage('analysis')}
+      />
+    )
+  }
+
   return (
     <main className={`app ${theme}`}>
       <header className="header">
         <h1>{t.title}</h1>
 
         <div className="header-controls">
+          <button type="button" onClick={handleReturnHome}>
+            🏠 {t.home}
+          </button>
+
           <button
+            type="button"
             onClick={() => setLanguage(language === 'bg' ? 'en' : 'bg')}
           >
             {language === 'bg' ? '🇬🇧 English' : '🇧🇬 Български'}
           </button>
 
           <button
+            type="button"
             onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
             aria-label={t.theme}
           >
@@ -546,6 +575,7 @@ function App() {
       >
         <button
           className="start-button"
+          type="button"
           onClick={switchToPhotoMode}
           style={{
             opacity: analysisMode === 'photo' ? 1 : 0.65
@@ -556,6 +586,7 @@ function App() {
 
         <button
           className="start-button"
+          type="button"
           onClick={switchToCameraMode}
           style={{
             opacity: analysisMode === 'camera' ? 1 : 0.65
@@ -656,6 +687,7 @@ function App() {
 
               <button
                 className="start-button"
+                type="button"
                 onClick={handleAnalyzeImage}
                 disabled={
                   !selectedImage ||
@@ -679,6 +711,7 @@ function App() {
               {!cameraActive ? (
                 <button
                   className="start-button"
+                  type="button"
                   onClick={cameraStatus === 'starting' ? handleStopCamera : handleStartCamera}
                   disabled={modelStatus !== 'ready' && cameraStatus !== 'starting'}
                   style={{
@@ -693,6 +726,7 @@ function App() {
               ) : (
                 <button
                   className="start-button"
+                  type="button"
                   onClick={handleStopCamera}
                   style={{ background: '#d94b70' }}
                 >
