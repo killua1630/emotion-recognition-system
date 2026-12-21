@@ -1,3 +1,4 @@
+import './HistoryPanel.css'
 HistoryPanel.jsx
 function HistoryPanel({ history, language, emotionNames, emotionEmojis, t, onClearHistory }) {
   const formatDate = (date) => {
