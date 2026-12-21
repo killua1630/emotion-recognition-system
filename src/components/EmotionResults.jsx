@@ -1,3 +1,5 @@
+import './EmotionResults.css'
+
 function EmotionResults({ results, language, emotionNames, emotionEmojis, t }) {
   if (!results || results.length === 0) return null
 
@@ -43,8 +45,8 @@ function EmotionResults({ results, language, emotionNames, emotionEmojis, t }) {
 
       <p className="emotion-disclaimer">
         {t.score}:{" "}
-        {language === "bg"
-          ? "Оценка на модела за лицевото изражение, а не сигурно доказателство за действителните чувства на човека."
+        {language === 'bg'
+          ? 'Оценка на модела за лицевото изражение, а не сигурно доказателство за действителните чувства на човека.'
           : "Model score for the facial expression, not proof of the person's actual feelings."}
       </p>
     </div>
