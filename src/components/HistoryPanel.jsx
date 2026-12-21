@@ -1,11 +1,21 @@
 import './HistoryPanel.css'
-HistoryPanel.jsx
-function HistoryPanel({ history, language, emotionNames, emotionEmojis, t, onClearHistory }) {
+
+function HistoryPanel({
+  history,
+  language,
+  emotionNames,
+  emotionEmojis,
+  t,
+  onClearHistory
+}) {
   const formatDate = (date) => {
-    return new Date(date).toLocaleString(language === 'bg' ? 'bg-BG' : 'en-US', {
-      dateStyle: 'medium',
-      timeStyle: 'short'
-    })
+    return new Date(date).toLocaleString(
+      language === 'bg' ? 'bg-BG' : 'en-US',
+      {
+        dateStyle: 'medium',
+        timeStyle: 'short'
+      }
+    )
   }
 
   return (
@@ -21,7 +31,7 @@ function HistoryPanel({ history, language, emotionNames, emotionEmojis, t, onCle
       </div>
 
       {history.length === 0 ? (
-        <p className="history-empty">{t.noHistory}</p>
+        <p className="history-empty">{t.emptyHistory}</p>
       ) : (
         <div className="history-list">
           {history.slice(0, 5).map((record) => (
@@ -34,6 +44,7 @@ function HistoryPanel({ history, language, emotionNames, emotionEmojis, t, onCle
                 <strong>
                   {emotionNames[language][record.dominantEmotion]}
                 </strong>
+
                 <span>{formatDate(record.date)}</span>
               </div>
 
