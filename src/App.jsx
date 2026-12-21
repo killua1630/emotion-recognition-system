@@ -220,7 +220,7 @@ function App() {
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
-      setAnalysisError(t.invalidImage)
+      setAnalysisError('invalidImage')
       setAnalysisStatus('error')
       return
     }
@@ -261,7 +261,7 @@ function App() {
       updateHistory(results)
     } catch (error) {
       console.error('Image analysis error:', error)
-      setAnalysisError(t.analysisError)
+      setAnalysisError('analysisError')
       setAnalysisStatus('error')
     }
   }
@@ -316,7 +316,7 @@ function App() {
     setCameraStatus('starting')
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError(t.cameraError)
+      setCameraError('cameraError')
       setCameraStatus('error')
       return
     }
@@ -346,7 +346,7 @@ function App() {
         stream.getTracks().forEach((track) => track.stop())
         cameraStreamRef.current = null
         setCameraStatus('error')
-        setCameraError(t.cameraError)
+        setCameraError('cameraError')
         return
       }
 
@@ -370,7 +370,7 @@ function App() {
           stopCameraTracks()
           setCameraActive(false)
           setCameraStatus('error')
-          setCameraError(t.cameraUnavailable)
+          setCameraError('cameraUnavailable')
           setCameraResults([])
           latestCameraResultsRef.current = []
 
@@ -389,11 +389,11 @@ function App() {
       console.error('Camera error:', error)
 
       if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
-        setCameraError(t.cameraPermission)
+        setCameraError('cameraPermission')
       } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
-        setCameraError(t.cameraUnavailable)
+        setCameraError('cameraUnavailable')
       } else {
-        setCameraError(t.cameraError)
+        setCameraError('cameraError')
       }
 
       stopCameraTracks()
@@ -439,7 +439,7 @@ function App() {
         if (sessionId !== cameraSessionRef.current) return
 
         console.error('Live analysis error:', error)
-        setCameraError(t.analysisError)
+        setCameraError('analysisError')
         setCameraStatus('error')
 
         stopCameraTracks()
@@ -740,7 +740,7 @@ function App() {
 
               {cameraError && (
                 <p role="alert" style={{ color: '#d94b70', marginTop: '12px' }}>
-                  {cameraError}
+                  {t[cameraError] || t.analysisError}
                 </p>
               )}
             </>
@@ -761,7 +761,9 @@ function App() {
               {analysisStatus === 'idle' && <p>{t.waiting}</p>}
               {analysisStatus === 'analyzing' && <p>{t.analyzing}</p>}
               {analysisStatus === 'no-face' && <p>{t.noFace}</p>}
-              {analysisStatus === 'error' && <p>{analysisError}</p>}
+              {analysisStatus === 'error' && (
+                <p>{t[analysisError] || t.analysisError}</p>
+              )}
               {analysisStatus === 'done' && renderEmotionResults(emotionResults)}
             </>
           ) : (
@@ -772,7 +774,9 @@ function App() {
                 <p>{t.cameraAnalyzing}</p>
               )}
               {cameraStatus === 'no-face' && <p>{t.cameraNoFace}</p>}
-              {cameraStatus === 'error' && <p>{cameraError || t.analysisError}</p>}
+              {cameraStatus === 'error' && (
+                <p>{t[cameraError] || t.analysisError}</p>
+              )}
               {cameraResults.length > 0 && renderEmotionResults(cameraResults)}
             </>
           )}

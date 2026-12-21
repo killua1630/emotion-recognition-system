@@ -1,3 +1,4 @@
+
 import './EmotionResults.css'
 
 function EmotionResults({ results, language, emotionNames, emotionEmojis, t }) {
@@ -35,7 +36,7 @@ function EmotionResults({ results, language, emotionNames, emotionEmojis, t }) {
               <div
                 className="emotion-progress-fill"
                 style={{
-                  width: ${Math.min(item.score * 100, 100)}%
+                  width: `${Math.min(item.score * 100, 100)}%`
                 }}
               />
             </div>
