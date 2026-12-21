@@ -1,0 +1,152 @@
+.emotion-results {
+  width: 100%;
+  margin-top: 24px;
+  animation: emotionFadeIn 0.5s ease both;
+}
+
+.emotion-results h3 {
+  margin: 24px 0 15px;
+  font-size: 17px;
+  font-weight: 800;
+  color: inherit;
+}
+
+.dominant-emotion {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 155px;
+  padding: 22px;
+  overflow: hidden;
+  border: 1px solid #ffffff80;
+  border-radius: 20px;
+  background: linear-gradient(125deg, #eee4ff, #ffe2f1);
+  color: #38245e;
+  text-align: center;
+}
+
+.dominant-emotion::before {
+  content: '';
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  top: -110px;
+  right: -40px;
+  border-radius: 50%;
+  background: #ffffff80;
+  filter: blur(25px);
+}
+
+.dominant-emoji {
+  position: relative;
+  font-size: 43px;
+  line-height: 1;
+}
+
+.dominant-emotion h2 {
+  position: relative;
+  margin: 0;
+  font-size: 21px;
+  font-weight: 900;
+}
+
+.dominant-emotion strong {
+  position: relative;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.app.dark .dominant-emotion {
+  background: linear-gradient(125deg, #443267, #633d61);
+  border-color: #ffffff15;
+  color: #fff5ff;
+}
+
+.emotion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.emotion-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.emotion-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: inherit;
+}
+
+.emotion-item-header span {
+  font-weight: 600;
+}
+
+.emotion-item-header strong {
+  font-weight: 800;
+}
+
+.emotion-progress {
+  width: 100%;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #e9e3f5;
+}
+
+.emotion-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8058ed, #e45bb5);
+  box-shadow: 0 0 12px #b15bd555;
+  transition: width 0.7s ease;
+}
+
+.app.dark .emotion-progress {
+  background: #403858;
+}
+
+.emotion-disclaimer {
+  margin-top: 20px;
+  font-size: 11px;
+  line-height: 1.65;
+  color: #9289b5;
+}
+
+@keyframes emotionFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .dominant-emotion {
+    min-height: 135px;
+    padding: 18px;
+  }
+
+  .dominant-emoji {
+    font-size: 36px;
+  }
+
+  .dominant-emotion h2 {
+    font-size: 19px;
+  }
+
+  .emotion-results h3 {
+    font-size: 16px;
+  }
+}
