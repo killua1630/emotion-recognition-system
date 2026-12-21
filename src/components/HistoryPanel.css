@@ -1,0 +1,161 @@
+.history-panel {
+  width: 100%;
+  margin-top: 25px;
+  padding: 28px;
+  border-radius: 22px;
+  background: #ffffff;
+  color: #29234d;
+  box-shadow: 0 12px 35px #493b8012;
+  animation: historyFadeIn 0.5s ease both;
+}
+
+.app.dark .history-panel {
+  background: #25213e;
+  color: #f8f6ff;
+}
+
+.history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.history-header h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.history-header button {
+  border: none;
+  border-radius: 10px;
+  padding: 10px 15px;
+  background: #fce5ef;
+  color: #bd4385;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.history-header button:hover {
+  background: #f8d2e3;
+  transform: translateY(-2px);
+}
+
+.app.dark .history-header button {
+  background: #49304c;
+  color: #ffc4e3;
+}
+
+.history-empty {
+  padding: 25px;
+  text-align: center;
+  color: #9289b5;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 16px;
+  border-radius: 15px;
+  background: #f6f2ff;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.history-item:hover {
+  transform: translateX(4px);
+  background: #eee7ff;
+}
+
+.app.dark .history-item {
+  background: #373050;
+}
+
+.app.dark .history-item:hover {
+  background: #42385e;
+}
+
+.history-item-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 45px;
+  height: 45px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #e9dcff, #ffe1ef);
+  font-size: 23px;
+}
+
+.history-item-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.history-item-info strong {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.history-item-info span {
+  color: #9289b5;
+  font-size: 11px;
+}
+
+.history-item-score {
+  flex-shrink: 0;
+  color: #a052c9;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.app.dark .history-item-score {
+  color: #d7a1ff;
+}
+
+@keyframes historyFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .history-panel {
+    padding: 19px;
+    border-radius: 18px;
+  }
+
+  .history-header h2 {
+    font-size: 18px;
+  }
+
+  .history-item {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .history-item-icon {
+    width: 39px;
+    height: 39px;
+    font-size: 20px;
+  }
+}
